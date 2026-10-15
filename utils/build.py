@@ -109,6 +109,14 @@ def main():
         # Nuitka 静态分析检测不到，需要显式包含（否则运行时报
         # "No module named 'av.utils'"）。
         "--include-module=av.utils",
+        # 版本号由 importlib.metadata 从 pyproject.toml 读出 (见
+        # whisper_server/__init__.py)，standalone 产物不带 .dist-info，于是
+        # 运行时退回读产物根目录的 pyproject.toml —— 连同它一起打包，
+        # 免得 exe 里 --version 输出 "0.0.0"。
+        # 不用 --include-distribution-metadata: 本项目是 editable 安装，
+        # dist-info 里没有 top_level.txt，Nuitka 会把它推导成 "Whisper-Server"，
+        # 与实际模块名 whisper_server 对不上而直接 FATAL。
+        "--include-data-files=pyproject.toml=pyproject.toml",
         "main.py",
     ]
 
