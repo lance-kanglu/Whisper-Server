@@ -2,7 +2,7 @@
 
 本地共享的语音转文字 (Speech-to-Text) HTTP 服务，基于 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (CTranslate2 加速，无需 PyTorch)：**只加载一个 Whisper 模型并常驻内存，机器上的多个应用通过 HTTP 共用**，各自不必打包 Whisper。提供命令行 (CLI) 与 HTTP API 两种使用方式，支持 Windows / Linux / macOS。
 
-> 当前版本：**v1** (版本号以 `pyproject.toml` 为准)
+> 当前版本：**v1.1** (版本号以 `pyproject.toml` 为准)
 
 ## 部署流程
 
@@ -37,7 +37,7 @@ uv run whisper-server --model small --device cpu --compute-type int8
 部署验证：新开命令提示符输入 `uv run whisper-server --version`，返回如下即部署成功：
 
 ```
-whisper-server 1.0.0
+whisper-server 1.1.0
 ```
 
 启动日志出现 `Model 'small' ready.` 即模型加载完成，可以开始转写。
@@ -57,7 +57,7 @@ uv run python utils/install.py
 部署验证：新开命令提示符输入 `Whisper-Server.exe --version`，返回如下即部署成功：
 
 ```
-whisper-server 1.0.0
+whisper-server 1.1.0
 ```
 
 > **提示：** 编译产物默认仅 CPU；需要 CUDA 支持时先 `uv sync --group gpu` 再运行 `utils/install.py`，build.py 会自动把 CUDA 运行库 DLL 复制进产物。打包依赖 `7za.exe` 与 `gen-installscript2.exe` 需在 PATH 中。
@@ -98,6 +98,17 @@ uv run whisper-server --model small --device auto --port 8000
 
 # 打包安装后 (PATH 已自动加入)
 Whisper-Server.exe --model small --device auto --port 8000
+```
+
+启动后会先加载模型 (首次使用会下载)，再打印监听摘要：
+
+```
+12:34:56 INFO Loading Whisper model 'small' (device=auto, compute_type=auto) ...
+12:34:58 INFO Model 'small' ready.
+Whisper Server 1.1.0
+  监听地址：http://127.0.0.1:8000 (仅本机可访问)
+  模型：small (device=auto, compute_type=auto)
+  接口文档：http://127.0.0.1:8000/docs
 ```
 
 ### HTTP 接口
@@ -179,23 +190,82 @@ curl -F "file=@test_audio_zh.wav" -F "language=zh" http://127.0.0.1:8000/transcr
 uv run whisper-server --help
 ```
 
+```
+用法：whisper-server [选项]
+
+  本地共享的语音转文字 (STT) HTTP 服务，基于 faster-whisper (CTranslate2 加速)：
+  只加载一个 Whisper 模型并常驻内存，供本机或局域网内的多个应用通过 HTTP 共用。
+
+选项：
+  -v, --version
+      打印版本信息
+  -h, --help
+      显示帮助信息
+
+服务：
+  --host
+      绑定地址；填 0.0.0.0 允许局域网内的其他设备访问 (默认 127.0.0.1)
+  --port
+      监听端口 (默认 8000)
+  --log-level
+      日志级别：debug / info / warning / error (默认 info)
+
+模型：
+  --model
+      Whisper 模型：tiny / base / small / medium / large-v3 / distil-large-v3、
+      任意 Hugging Face 仓库名或本地模型目录 (默认 small)
+  --device
+      推理设备：auto 自动选择 (有 NVIDIA GPU 时用 cuda) / cpu / cuda (默认
+      auto)
+  --device-index
+      multi-GPU 环境下选择第几块 GPU；仅 --device cuda 时有意义 (默认 0)
+  --compute-type
+      计算精度：auto / int8 / int8_float16 / float16 / float32 等 (默认 auto)
+  --cpu-threads
+      CPU 推理线程数；0 表示由 faster-whisper 自行决定 (默认 0)
+  --num-workers
+      并行解码 worker 数；每个 worker 各占一份内存 (默认 1)
+  --model-dir
+      模型缓存目录；省略则用 Hugging Face 默认缓存 (~/.cache/huggingface)，多
+      台机器可指向同一目录共享模型
+  --offline
+      只用本地已缓存的模型，不联网下载
+
+转写默认值：
+  --language
+      固定源语言，如 zh / en / ja；省略则每次都自动检测
+  --beam-size
+      解码束宽，越大越准也越慢 (默认 5)
+  --no-vad
+      关闭语音活动检测 (VAD) 过滤，静音段也交给模型
+```
+
 | 参数 | 默认值 | 说明 |
 | --- | :-: | --- |
-| `--host` | `127.0.0.1` | 绑定地址；`0.0.0.0` 允许局域网其他设备访问 |
+| `-v, --version` | — | 显示版本号 |
+| `-h, --help` | — | 显示帮助信息 |
+| `--host` | `127.0.0.1` | 绑定地址；填 `0.0.0.0` 允许局域网内的其他设备访问 |
 | `--port` | `8000` | 监听端口 |
 | `--log-level` | `info` | 日志级别：`debug` / `info` / `warning` / `error` |
-| `--model` | `small` | `tiny` / `base` / `small` / `medium` / `large-v3` / `distil-large-v3`、任意 HF repo id 或本地模型目录 |
-| `--device` | `auto` | `auto` / `cpu` / `cuda` |
-| `--device-index` | `0` | `--device cuda` 时指定 GPU 序号 |
-| `--compute-type` | `auto` | `auto` / `int8` / `float16` / `float32` / `int8_float16` 等 |
-| `--cpu-threads` | `0` (自动) | CPU 推理线程数 |
-| `--num-workers` | `1` | 并行解码 worker 数 |
-| `--model-dir DIR` | HF 缓存 | 模型存放目录 (多台机器可共享) |
-| `--offline` | `false` | 只用本地缓存模型，禁止联网下载 |
-| `--language` | 自动检测 | 固定源语言，如 `zh`、`en` |
-| `--beam-size` | `5` | 解码束宽 |
-| `--no-vad` | `false` | 关闭 VAD 过滤 |
-| `--version` | — | 显示版本号 |
+| `--model` | `small` | `tiny` / `base` / `small` / `medium` / `large-v3` / `distil-large-v3`、任意 Hugging Face 仓库名或本地模型目录 |
+| `--device` | `auto` | 推理设备：`auto` 自动选择 (有 NVIDIA GPU 时用 cuda) / `cpu` / `cuda` |
+| `--device-index` | `0` | multi-GPU 环境下选择第几块 GPU；仅 `--device cuda` 时有意义 |
+| `--compute-type` | `auto` | 计算精度：`auto` / `int8` / `int8_float16` / `float16` / `float32` 等 |
+| `--cpu-threads` | `0` | CPU 推理线程数；`0` 表示由 faster-whisper 自行决定 |
+| `--num-workers` | `1` | 并行解码 worker 数；每个 worker 各占一份内存 |
+| `--model-dir` | HF 缓存 | 模型缓存目录；省略则用 Hugging Face 默认缓存 (`~/.cache/huggingface`)，多台机器可指向同一目录共享模型 |
+| `--offline` | `false` | 只用本地已缓存的模型，不联网下载 |
+| `--language` | 自动检测 | 固定源语言，如 `zh` / `en` / `ja`；省略则每次都自动检测 |
+| `--beam-size` | `5` | 解码束宽，越大越准也越慢 |
+| `--no-vad` | `false` | 关闭语音活动检测 (VAD) 过滤，静音段也交给模型 |
+
+退出码：
+
+| 退出码 | 含义 |
+| :-: | --- |
+| `0` | 正常退出 (`--help` / `--version` / 无参数运行也是 0) |
+| `1` | 启动失败 (模型加载失败、端口被占用、绑定地址无效) |
+| `2` | 用法错误 (未知选项、选项缺参数值、取值非法) |
 
 ### 模型说明
 
@@ -234,6 +304,22 @@ uv run whisper-server --device cuda --compute-type int8_float16
 - **服务运行中 `uv add` / `uv sync` 报文件占用**：正在运行的服务锁住了 console script 的 exe (Windows)，先停掉服务再改依赖。
 
 ## 更新说明
+
+### v1.1
+
+**命令行界面**：
+
+- 帮助与报错全面中文化，帮助按显示宽度折行 (CJK 记 2 列)、英文标识符不被劈开、选项说明独立成行；选项按「服务 / 模型 / 转写默认值」分组，默认值由选项规格表自动带入，文案与真实参数不会漂移。
+- 新增退出码约定：`0` 正常退出 / `--help` / `--version`，`1` 启动失败 (模型加载失败、端口被占用)，`2` 用法错误 (未知选项、选项缺参数值、取值非法)。
+- 补齐 `-h` / `-v` 短选项；未知选项、选项缺值、取值非法一律中文报错并提示 `--help`；`-h` 放在选项的任意位置都先出帮助。
+- 启动时打印监听地址、模型与接口文档摘要；模型先装进内存，配置有误时给一句中文提示而不是 uvicorn 堆栈。
+
+**输出与版本号**：
+
+- 所有输出收口到 `console` 模块：Windows 真实控制台走 `WriteConsoleW` (中文不再受代码页影响)，重定向到文件或管道时按 UTF-8 写出并剥离颜色，LF 统一补成 CRLF。
+- 日志与应用输出走同一出口 (uvicorn 日志一并接管)，错误走 stderr 标红，警告标黄。
+- 版本号改由 `pyproject.toml` 单一来源派生 (安装元数据或同目录 `pyproject.toml`)，代码里不再有第二份版本常量。
+- `--help` / `--version` 不再拉起 fastapi 与 ctranslate2 (公开接口改惰性导入)，本机实测约 0.25 秒返回。
 
 ### v1
 
