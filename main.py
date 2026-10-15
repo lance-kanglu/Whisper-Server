@@ -1,4 +1,4 @@
-"""Compatibility entry point: `python main.py --model small`."""
+"""Compatibility entry point: `python main.py --help` / `python main.py --model small`."""
 
 import sys
 

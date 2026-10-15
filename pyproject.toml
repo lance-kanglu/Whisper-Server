@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-whisper-server = "whisper_server.main:main"
+whisper-server = "whisper_server.cli:main"
 
 [build-system]
 requires = ["hatchling"]

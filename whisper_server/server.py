@@ -15,9 +15,10 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from faster_whisper import WhisperModel
 
-logger = logging.getLogger("whisper_server")
+# 版本号以 pyproject.toml 为单一来源, 由包的 __init__ 读出 (见 whisper_server/__init__.py)
+from . import VERSION
 
-VERSION = "1.0.0"
+logger = logging.getLogger("whisper_server")
 
 
 def _ensure_nvidia_dlls_on_path() -> None:
@@ -171,17 +172,33 @@ def list_cached_models() -> list[str]:
     return sorted(names)
 
 
-def create_app(config: ServiceConfig) -> FastAPI:
+def load_transcriber(config: ServiceConfig) -> Transcriber:
+    """Load the model, logging progress around it.
+
+    The CLI calls this before uvicorn starts, so that a bad --model / --device /
+    --compute-type combination fails fast with a clean message instead of a
+    traceback from inside the server; create_app reuses the same entry point.
+    """
+    logger.info(
+        "Loading Whisper model %r (device=%s, compute_type=%s) ...",
+        config.model,
+        config.device,
+        config.compute_type,
+    )
+    transcriber = Transcriber(config)
+    logger.info("Model %r ready.", config.model)
+    return transcriber
+
+
+def create_app(config: ServiceConfig, transcriber: Transcriber | None = None) -> FastAPI:
+    """Build the FastAPI app; pass an already loaded transcriber to skip loading it again."""
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        logger.info(
-            "Loading Whisper model %r (device=%s, compute_type=%s) ...",
-            config.model,
-            config.device,
-            config.compute_type,
-        )
-        app.state.transcriber = Transcriber(config)
-        logger.info("Model %r ready.", config.model)
+        if transcriber is not None:
+            app.state.transcriber = transcriber
+        else:
+            app.state.transcriber = load_transcriber(config)
         yield
 
     app = FastAPI(
