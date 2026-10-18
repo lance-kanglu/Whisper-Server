@@ -2,7 +2,7 @@
 
 本地共享的语音转文字 (Speech-to-Text) HTTP 服务，基于 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (CTranslate2 加速，无需 PyTorch)：**只加载一个 Whisper 模型并常驻内存，机器上的多个应用通过 HTTP 共用**，各自不必打包 Whisper。提供命令行 (CLI) 与 HTTP API 两种使用方式，支持 Windows / Linux / macOS。
 
-> 当前版本：**v1.1** (版本号以 `pyproject.toml` 为准)
+> 当前版本：**v1.2** (版本号以 `pyproject.toml` 为准)
 
 ## 部署流程
 
@@ -14,7 +14,7 @@
 | uv | — | Python 依赖管理工具 |
 | Nuitka | ≥4.1.3 | 编译为独立可执行文件 (仅打包用) |
 | 7za.exe | — | 压缩 Setup.7z (仅打包用) |
-| gen-installscript2.exe | — | 生成安装脚本 Setup.cmd (仅打包用) |
+| Gen-InstallScript3.exe | ≥3.2 | 生成安装脚本 Setup.ps1 与启动层 Setup.cmd (仅打包用) |
 
 具体 Python 依赖请查阅 `./pyproject.toml`；GPU 加速另需 `gpu` 依赖组 (见 [GPU 加速](#gpu-加速-可选))。
 
@@ -37,7 +37,7 @@ uv run whisper-server --model small --device cpu --compute-type int8
 部署验证：新开命令提示符输入 `uv run whisper-server --version`，返回如下即部署成功：
 
 ```
-whisper-server 1.1.0
+whisper-server 1.2.0
 ```
 
 启动日志出现 `Model 'small' ready.` 即模型加载完成，可以开始转写。
@@ -52,15 +52,15 @@ uv sync
 uv run python utils/install.py
 ```
 
-流程说明：`utils/build.py` 用 Nuitka 编译为独立可执行文件；`utils/drop.py` 压缩为 `Setup.7z` 并调用 gen-installscript2 生成 `Setup.cmd`，两者放到桌面 `Whisper-Server/` 文件夹；执行 `Setup.cmd` 安装到 `%LocalAppData%\Programs\Whisper-Server\` 并把该目录加入用户 PATH。
+流程说明：`utils/build.py` 用 Nuitka 编译为独立可执行文件；`utils/drop.py` 压缩为 `Setup.7z` 并调用 Gen-InstallScript3 生成安装脚本 `Setup.ps1` 与启动层 `Setup.cmd`，三件一起放到桌面 `Whisper-Server/` 文件夹；双击 `Setup.cmd` 安装到 `%LocalAppData%\Programs\Whisper-Server\` 并把该目录加入用户 PATH。
 
 部署验证：新开命令提示符输入 `Whisper-Server.exe --version`，返回如下即部署成功：
 
 ```
-whisper-server 1.1.0
+whisper-server 1.2.0
 ```
 
-> **提示：** 编译产物默认仅 CPU；需要 CUDA 支持时先 `uv sync --group gpu` 再运行 `utils/install.py`，build.py 会自动把 CUDA 运行库 DLL 复制进产物。打包依赖 `7za.exe` 与 `gen-installscript2.exe` 需在 PATH 中。
+> **提示：** 编译产物默认仅 CPU；需要 CUDA 支持时先 `uv sync --group gpu` 再运行 `utils/install.py`，build.py 会自动把 CUDA 运行库 DLL 复制进产物。打包依赖 `7za.exe` 与 `Gen-InstallScript3.exe` 需在 PATH 中；安装脚本由 PowerShell 执行，Windows 10 及以上自带的 5.1 即可，双击 `Setup.cmd` 无需修改执行策略。
 > **提示：** 若只想编译不安装，可分别执行 `uv run python utils/build.py` (产物位于 `dist/main.dist/`) 与 `uv run python utils/drop.py` (生成安装包)。
 
 ### 部署为系统服务 (Linux systemd)
@@ -105,7 +105,7 @@ Whisper-Server.exe --model small --device auto --port 8000
 ```
 12:34:56 INFO Loading Whisper model 'small' (device=auto, compute_type=auto) ...
 12:34:58 INFO Model 'small' ready.
-Whisper Server 1.1.0
+Whisper Server 1.2.0
   监听地址：http://127.0.0.1:8000 (仅本机可访问)
   模型：small (device=auto, compute_type=auto)
   接口文档：http://127.0.0.1:8000/docs
@@ -304,6 +304,15 @@ uv run whisper-server --device cuda --compute-type int8_float16
 - **服务运行中 `uv add` / `uv sync` 报文件占用**：正在运行的服务锁住了 console script 的 exe (Windows)，先停掉服务再改依赖。
 
 ## 更新说明
+
+### v1.2
+
+**打包与安装**：
+
+- 打包脚本改用 Gen-InstallScript3：产物从单个 `Setup.cmd` 变为 `Setup.ps1` (安装脚本本体) 与 `Setup.cmd` (启动层) 两件，与 `Setup.7z` 一起放到桌面项目文件夹；双击 `Setup.cmd` 即可安装，无需修改 PowerShell 执行策略。
+- 安装流程改由 PowerShell 执行：解压退出码非 `0` 即中止，不再带着失败继续装；加入 PATH 改为直写注册表并广播 `WM_SETTINGCHANGE`，安装过程不再生成临时脚本。
+- 删除已存在的安装目录改为默认否：只有明确回答 `y` 才删除，直接回车或其他回答一律中止。
+- 压缩包匹配改用 v3 的通配符 `*`，`#` 已不再是占位符。
 
 ### v1.1
 
