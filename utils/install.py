@@ -1,6 +1,6 @@
 """
 一键打包安装脚本：依次执行 build.py、drop.py，
-最后在新窗口中运行桌面上的 Setup.cmd（不阻塞）。
+最后在新窗口中运行桌面上的 Setup.cmd (不阻塞)。
 
 本脚本位于 utils/ 子目录下，通过绝对路径引用同目录下的 build.py 与 drop.py。
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 # 项目根目录：utils/ 的上一级
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-# 脚本所在目录（utils/），用于定位 build.py 与 drop.py
+# 脚本所在目录 (utils/)，用于定位 build.py 与 drop.py
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
@@ -78,7 +78,7 @@ def main():
         print(f"错误：未找到 {setup_cmd}", file=sys.stderr)
         sys.exit(1)
 
-    # 4. 在新窗口中启动 Setup.cmd（不阻塞）
+    # 4. 在新窗口中启动 Setup.cmd (不阻塞)
     print(f"\n正在新窗口中启动 {setup_cmd} ……")
     os.startfile(str(setup_cmd))
     print("安装程序已在新窗口中启动。\n")
