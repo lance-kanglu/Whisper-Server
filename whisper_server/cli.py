@@ -19,7 +19,7 @@ from pathlib import Path
 import sys
 from typing import Any, NoReturn, Sequence
 
-from . import VERSION
+from . import DISPLAY_NAME, DISPLAY_VERSION
 from . import console
 from .helptext import HELP_HELP, HELP_VERSION, Option, format_help
 
@@ -159,7 +159,7 @@ class _VersionAction(argparse.Action):
         values: Any,
         option_string: str | None = None,
     ) -> NoReturn:
-        console.println(f"{PROGRAM_NAME} {VERSION}")
+        console.println(f"{DISPLAY_NAME} {DISPLAY_VERSION}")
         raise SystemExit(0)
 
 
@@ -267,7 +267,7 @@ def _print_banner(host: str, port: int, model: str, device: str, compute_type: s
     shown = "127.0.0.1" if shared else host
     address = f"http://{shown}:{port}"
     scope = "局域网内可访问" if shared else "仅本机可访问"
-    console.println(f"Whisper Server {VERSION}")
+    console.println(f"{DISPLAY_NAME} {DISPLAY_VERSION}")
     console.println(f"  监听地址：{address} ({scope})")
     console.println(f"  模型：{model} (device={device}, compute_type={compute_type})")
     console.println(f"  接口文档：{address}/docs")

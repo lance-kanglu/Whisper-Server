@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tomllib
 from importlib import import_module
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import PackageNotFoundError, metadata, version
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,8 @@ _LAZY_EXPORTS = {
 }
 
 __all__ = [
+    "DISPLAY_NAME",
+    "DISPLAY_VERSION",
     "ServiceConfig",
     "Transcriber",
     "VERSION",
@@ -29,13 +31,13 @@ __all__ = [
 ]
 
 
-def _version_from_pyproject() -> str | None:
-    """未安装时退回源码目录里的 pyproject.toml, 免得版本号写第二份。"""
+def _pyproject_field(field: str) -> str | None:
+    """未安装时退回源码目录里的 pyproject.toml, 免得版本号与展示名写第二份。"""
     pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
     try:
         with pyproject.open("rb") as file:
             data = tomllib.load(file)
-        return str(data["project"]["version"])
+        return str(data["project"][field])
     except (OSError, KeyError, tomllib.TOMLDecodeError):
         return None
 
@@ -45,11 +47,30 @@ def _resolve_version() -> str:
     try:
         return version(PROJECT_NAME)
     except PackageNotFoundError:
-        return _version_from_pyproject() or "0.0.0"
+        return _pyproject_field("version") or "0.0.0"
+
+
+def _resolve_display_name() -> str:
+    """展示名以 pyproject.toml 的 [project].name 为单一来源, 优先读安装元数据。"""
+    try:
+        name = metadata(PROJECT_NAME)["Name"]
+    except PackageNotFoundError:
+        name = None
+    return name or _pyproject_field("name") or PROJECT_NAME
+
+
+def short_version(value: str) -> str:
+    """README 写法: 加 v 前缀并省略末位 0 (1.2.0 → v1.2, 1.0.0 → v1)。"""
+    parts = value.split(".")
+    while len(parts) > 1 and parts[-1] == "0":
+        parts.pop()
+    return "v" + ".".join(parts)
 
 
 VERSION = _resolve_version()
 __version__ = VERSION
+DISPLAY_NAME = _resolve_display_name()
+DISPLAY_VERSION = short_version(VERSION)
 
 
 def __getattr__(name: str) -> Any:
