@@ -37,7 +37,7 @@ uv run whisper-server --model small --device cpu --compute-type int8
 部署验证：新开命令提示符输入 `uv run whisper-server --version`，返回如下即部署成功：
 
 ```
-whisper-server 1.2.0
+Whisper-Server v1.2
 ```
 
 启动日志出现 `Model 'small' ready.` 即模型加载完成，可以开始转写。
@@ -57,7 +57,7 @@ uv run python utils/install.py
 部署验证：新开命令提示符输入 `Whisper-Server.exe --version`，返回如下即部署成功：
 
 ```
-whisper-server 1.2.0
+Whisper-Server v1.2
 ```
 
 > **提示：** 编译产物默认仅 CPU；需要 CUDA 支持时先 `uv sync --group gpu` 再运行 `utils/install.py`，build.py 会自动把 CUDA 运行库 DLL 复制进产物。打包依赖 `7za.exe` 与 `Gen-InstallScript3.exe` 需在 PATH 中；安装脚本由 PowerShell 执行，Windows 10 及以上自带的 5.1 即可，双击 `Setup.cmd` 无需修改执行策略。
@@ -105,7 +105,7 @@ Whisper-Server.exe --model small --device auto --port 8000
 ```
 12:34:56 INFO Loading Whisper model 'small' (device=auto, compute_type=auto) ...
 12:34:58 INFO Model 'small' ready.
-Whisper Server 1.2.0
+Whisper-Server v1.2
   监听地址：http://127.0.0.1:8000 (仅本机可访问)
   模型：small (device=auto, compute_type=auto)
   接口文档：http://127.0.0.1:8000/docs
@@ -313,6 +313,10 @@ uv run whisper-server --device cuda --compute-type int8_float16
 - 安装流程改由 PowerShell 执行：解压退出码非 `0` 即中止，不再带着失败继续装；加入 PATH 改为直写注册表并广播 `WM_SETTINGCHANGE`，安装过程不再生成临时脚本。
 - 删除已存在的安装目录改为默认否：只有明确回答 `y` 才删除，直接回车或其他回答一律中止。
 - 压缩包匹配改用 v3 的通配符 `*`，`#` 已不再是占位符。
+
+**版本号输出**：
+
+- `--version` / `-v` 改为输出 `Whisper-Server v1.2`：程序名取自 `pyproject.toml` 的 `[project].name`，版本号用 `v` 前缀并省略末位 0，与 README 的「当前版本」、git tag 写法一致；启动摘要的版本行同步。
 
 ### v1.1
 
